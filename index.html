@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Vôlei</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+      import React, { useState, useEffect } from 'react';
+import { Users, UserPlus, Trash2, AlertCircle, RefreshCw } from 'lucide-react';
+
+export default function VolleyballList() {
+  const [mainList, setMainList] = useState([]);
+  const [substituteList, setSubstituteList] = useState([]);
+  const [guestList, setGuestList] = useState([]);
+  const [newName, setNewName] = useState('');
+  const [selectedList, setSelectedList] = useState('main');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+
+  // Carregar dados ao iniciar
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      // Usando armazenamento COMPARTILHADO (shared: true)
+      const mainResult = await window.storage.get('volleyball-main-shared', true);
+      const subResult = await window.storage.get('volleyball-substitute-shared', true);
+      const guestResult = await window.storage.get('volleyball-guest-shared', true);
+
+      if (mainResult?.value) {
+        setMainList(JSON.parse(mainResult.value));
+      }
+      if (subResult?.value) {
+        setSubstituteList(JSON.parse(subResult.value));
+      }
+      if (guestResult?.value) {
+        setGuestList(JSON.parse(guestResult.value));
+      }
+    } catch (error) {
+      console.log('Nenhum dado salvo anteriormente');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveMainList = async (list) => {
+    try {
+      await window.storage.set('volleyball-main-shared', JSON.stringify(list), true);
+    } catch (error) {
+      console.error('Erro ao salvar lista principal:', error);
+    }
+  };
+
+  const saveSubstituteList = async (list) => {
+    try {
+      await window.storage.set('volleyball-substitute-shared', JSON.stringify(list), true);
+    } catch (error) {
+      console.error('Erro ao salvar lista de suplência:', error);
+    }
+  };
+
+  const saveGuestList = async (list) => {
+    try {
+      await window.storage.set('volleyball-guest-shared', JSON.stringify(list), true);
+    } catch (error) {
+      console.error('Erro ao salvar lista de convidados:', error);
+    }
+  };
+
+  const addPlayer = () => {
+    if (!newName.trim()) {
+      setError('Digite um nome válido');
+      return;
+    }
+
+    if (selectedList === 'main' && mainList.length >= 18) {
+      setError('Lista principal já está cheia (máximo 18 jogadores)');
+      return;
+    }
+
+    const player = {
+      id: Date.now(),
+      name: newName.trim()
+    };
+
+    if (selectedList === 'main') {
+      const newList = [...mainList, player];
+      setMainList(newList);
+      saveMainList(newList);
+    } else if (selectedList === 'substitute') {
+      const newList = [...substituteList, player];
+      setSubstituteList(newList);
+      saveSubstituteList(newList);
+    } else {
+      const newList = [...guestList, player];
+      setGuestList(newList);
+      saveGuestList(newList);
+    }
+
+    setNewName('');
+    setError('');
+  };
+
+  const removePlayer = (id, listType) => {
+    if (listType === 'main') {
+      const newList = mainList.filter(p => p.id !== id);
+      setMainList(newList);
+      saveMainList(newList);
+    } else if (listType === 'substitute') {
+      const newList = substituteList.filter(p => p.id !== id);
+      setSubstituteList(newList);
+      saveSubstituteList(newList);
+    } else {
+      const newList = guestList.filter(p => p.id !== id);
+      setGuestList(newList);
+      saveGuestList(newList);
+    }
+  };
+
+  const ListSection = ({ title, players, listType, maxPlayers }) => (
+    <div className="bg-white rounded-lg shadow-md p-6 mb-4">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-xl font-bold text-gray-800 flex items-center gap-2">
+          <Users className="w-6 h-6" />
+          {title}
+        </h2>
+        <span className="text-sm font-medium text-gray-600">
+          {players.length}{maxPlayers ? `/${maxPlayers}` : ''}
+        </span>
+      </div>
+      
+      {players.length === 0 ? (
+        <p className="text-gray-400 text-center py-4">Nenhum jogador na lista</p>
+      ) : (
+        <ul className="space-y-2">
+          {players.map((player, index) => (
+            <li
+              key={player.id}
+              className="flex items-center justify-between bg-gray-50 p-3 rounded-lg hover:bg-gray-100 transition"
+            >
+              <span className="font-medium text-gray-700">
+                {index + 1}. {player.name}
+              </span>
+              <button
+                onClick={() => removePlayer(player.id, listType)}
+                className="text-red-500 hover:text-red-700 transition"
+              >
+                <Trash2 className="w-5 h-5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-orange-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Carregando...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-orange-50 p-6">
+      <div className="max-w-4xl mx-auto">
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-gray-800 mb-2">🏐 Lista de Vôlei</h1>
+          <p className="text-gray-600">Organize suas listas de jogadores</p>
+          <div className="mt-2 flex items-center justify-center gap-2">
+            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+            <p className="text-sm text-gray-500">Lista compartilhada - todos veem as mesmas informações</p>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold">Adicionar Jogador</h3>
+            <button
+              onClick={loadData}
+              className="text-blue-600 hover:text-blue-700 transition flex items-center gap-1 text-sm"
+              title="Atualizar listas"
+            >
+              <RefreshCw className="w-4 h-4" />
+              Atualizar
+            </button>
+          </div>
+          
+          <div className="flex flex-col gap-4">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                onKeyPress={(e) => e.key === 'Enter' && addPlayer()}
+                placeholder="Nome do jogador"
+                className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <button
+                onClick={addPlayer}
+                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 transition flex items-center gap-2"
+              >
+                <UserPlus className="w-5 h-5" />
+                Adicionar
+              </button>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                onClick={() => setSelectedList('main')}
+                className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+                  selectedList === 'main'
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                Principal
+              </button>
+              <button
+                onClick={() => setSelectedList('substitute')}
+                className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+                  selectedList === 'substitute'
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                Suplência
+              </button>
+              <button
+                onClick={() => setSelectedList('guest')}
+                className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+                  selectedList === 'guest'
+                    ? 'bg-green-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+              >
+                Convidados
+              </button>
+            </div>
+
+            {error && (
+              <div className="bg-red-50 border border-red-200 rounded-lg p-3 flex items-start gap-2">
+                <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+                <p className="text-red-700 text-sm">{error}</p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <ListSection
+          title="Lista Principal"
+          players={mainList}
+          listType="main"
+          maxPlayers={18}
+        />
+        
+        <ListSection
+          title="Lista de Suplência"
+          players={substituteList}
+          listType="substitute"
+        />
+        
+        <ListSection
+          title="Lista de Convidados"
+          players={guestList}
+          listType="guest"
+        />
+      </div>
+    </div>
+  );
+}
+    </script>
+</body>
+</html>
